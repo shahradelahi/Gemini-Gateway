@@ -45,6 +45,14 @@ jobs:
       - name: Verify build and tests
         run: pnpm prepublishOnly
 
+      - name: Configure npm auth
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if [ -n "$NPM_TOKEN" ]; then
+            printf '//registry.npmjs.org/:_authToken=%s\n' "$NPM_TOKEN" >> "$HOME/.npmrc"
+          fi
+
       - name: Create Version PR or Publish to npm
         id: changesets
         uses: changesets/action@v2
