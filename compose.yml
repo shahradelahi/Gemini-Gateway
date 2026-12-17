@@ -1,0 +1,43 @@
+services:
+  gateway:
+    build: .
+    ports:
+      - '127.0.0.1:${GEMINI_GATEWAY_PORT:-8317}:${GEMINI_GATEWAY_PORT:-8317}'
+    environment:
+      GEMINI_GATEWAY_HOME: /data
+      GEMINI_GATEWAY_HOST: 0.0.0.0
+      GEMINI_GATEWAY_PORT: ${GEMINI_GATEWAY_PORT:-8317}
+      GEMINI_GATEWAY_MASTER_KEY: ${GEMINI_GATEWAY_MASTER_KEY:-}
+      GEMINI_GATEWAY_CLIENT_TOKEN: ${GEMINI_GATEWAY_CLIENT_TOKEN:-}
+      GEMINI_GATEWAY_ADMIN_TOKEN: ${GEMINI_GATEWAY_ADMIN_TOKEN:-}
+      GEMINI_API_KEYS: ${GEMINI_API_KEYS:-}
+      GEMINI_GATEWAY_HIGH_DEMAND_THINKING: ${GEMINI_GATEWAY_HIGH_DEMAND_THINKING:-auto}
+      HTTPS_PROXY: ${HTTPS_PROXY:-}
+      HTTP_PROXY: ${HTTP_PROXY:-}
+      NO_PROXY: ${NO_PROXY:-localhost,127.0.0.1,::1}
+    volumes:
+      - gemini_gateway_data:/data
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2-alpine
+    profiles: ['tls']
+    depends_on:
+      gateway:
+        condition: service_healthy
+    ports:
+      - '80:80'
+      - '443:443'
+    environment:
+      GEMINI_GATEWAY_DOMAIN: ${GEMINI_GATEWAY_DOMAIN:-localhost}
+      GEMINI_GATEWAY_PORT: ${GEMINI_GATEWAY_PORT:-8317}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    restart: unless-stopped
+
+volumes:
+  gemini_gateway_data:
+  caddy_data:
+  caddy_config:

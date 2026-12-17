@@ -1,0 +1,5 @@
+{$GEMINI_GATEWAY_DOMAIN:localhost} {
+	reverse_proxy gateway:{$GEMINI_GATEWAY_PORT:8317} {
+		flush_interval -1
+	}
+}
