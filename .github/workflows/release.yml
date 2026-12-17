@@ -1,0 +1,78 @@
+name: Release
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  release:
+    name: Version or Publish npm
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      id-token: write
+    outputs:
+      published: ${{ steps.changesets.outputs.published }}
+      tag: ${{ steps.release_tag.outputs.tag }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Verify build and tests
+        run: pnpm prepublishOnly
+
+      - name: Create Version PR or Publish to npm
+        id: changesets
+        uses: changesets/action@v2
+        with:
+          publish-script: pnpm exec changeset publish
+          commit-message: 'ci: version packages'
+          pr-title: 'ci: version packages'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+      - name: Extract published tag
+        id: release_tag
+        if: ${{ steps.changesets.outputs.published == 'true' }}
+        env:
+          PUBLISHED_PACKAGES: ${{ steps.changesets.outputs['published-packages'] }}
+        run: |
+          TAG=$(node -e "const pkgs = JSON.parse(process.env.PUBLISHED_PACKAGES || '[]'); if (pkgs[0]?.version) console.log('v' + pkgs[0].version);")
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+  docker:
+    name: Publish Multi-Arch Docker Images
+    needs: release
+    if: ${{ needs.release.outputs.published == 'true' && needs.release.outputs.tag != '' }}
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/docker.yml
+    with:
+      tag: ${{ needs.release.outputs.tag }}
+    secrets: inherit

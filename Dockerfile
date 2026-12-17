@@ -1,5 +1,5 @@
 # Base stage
-FROM node:26-alpine AS base
+FROM --platform=$BUILDPLATFORM node:26-alpine AS base
 
 WORKDIR /app
 
